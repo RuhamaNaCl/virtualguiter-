@@ -22,9 +22,13 @@ let cameraStream = null;
 let animationId = null;
 let lastVideoTime = -1;
 
+console.log("Virtual Guitar JS Loaded");
+
+status.textContent = "JavaScript Loaded";
+
 async function loadAI() {
 
-  status.textContent = "Loading AI...";
+  status.textContent = "Loading AI Model...";
 
   const vision = await FilesetResolver.forVisionTasks(
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
@@ -39,9 +43,14 @@ async function loadAI() {
         delegate: "CPU"
       },
       runningMode: "VIDEO",
-      numHands: 2
+      numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5
     }
   );
+
+  console.log("AI Model Ready");
 }
 
 function drawHands(results) {
@@ -52,8 +61,6 @@ function drawHands(results) {
 
   leftHand.textContent = "Left Hand: Not detected";
   rightHand.textContent = "Right Hand: Not detected";
-
-  if (!results.landmarks) return;
 
   results.landmarks.forEach((landmarks, index) => {
 
@@ -125,19 +132,21 @@ async function startCamera() {
 
     startBtn.disabled = true;
 
-    status.textContent = "Starting...";
+    status.textContent = "Starting Camera...";
 
     if (!window.isSecureContext) {
-      throw new Error("HTTPS required");
+      throw new Error("HTTPS Required");
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Camera API unavailable");
+      throw new Error("Camera API Unavailable");
     }
 
     if (!handLandmarker) {
       await loadAI();
     }
+
+    status.textContent = "Requesting Camera...";
 
     cameraStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -163,12 +172,13 @@ async function startCamera() {
 
   } catch (error) {
 
-    console.error(error);
+    console.error("Virtual Guitar Error:", error);
 
-    status.textContent = "Error: " + error.message;
+    status.textContent =
+      "ERROR: " + error.name + " - " + error.message;
 
     if (cameraStream) {
-      cameraStream.getTracks().forEach(t => t.stop());
+      cameraStream.getTracks().forEach(track => track.stop());
       cameraStream = null;
     }
 
@@ -187,7 +197,7 @@ function stopCamera() {
   }
 
   if (cameraStream) {
-    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream.getTracks().forEach(track => track.stop());
     cameraStream = null;
   }
 
@@ -205,4 +215,6 @@ function stopCamera() {
 
 startBtn.addEventListener("click", startCamera);
 stopBtn.addEventListener("click", stopCamera);
-    
+
+console.log("Camera Controls Initialized");
+      
