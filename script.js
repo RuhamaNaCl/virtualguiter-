@@ -9,10 +9,9 @@ const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
 // ---------- Tunables ----------
-const SWAP_HANDS = true;      // single-hand label fix (front camera). If hands are reversed, set false
-const STRUM_SPEED = 0.8;      // screen-heights per second needed to trigger a strum (lower = more sensitive)
-const STRUM_COOLDOWN = 140;   // ms between strums
-const CHORD_FRAMES = 4;       // frames a new chord must be stable before switching
+const CLOSE_IS_DOWN = true;  // closing hand = DOWN strum, opening = UP (set false to reverse)
+const STRUM_COOLDOWN = 90;   // ms between strums
+const CHORD_FRAMES = 3;      // frames a new chord must be stable
 
 // ---------- Elements ----------
 const $ = id => document.getElementById(id);
@@ -26,31 +25,51 @@ const leftHandText = $("leftHand");
 const rightHandText = $("rightHand");
 const chordDisplay = $("chordDisplay");
 const strumText = $("strumGesture");
+const opennessText = $("openness");
 const soundStatus = $("soundStatus");
 const startBtn = $("startBtn");
 const stopBtn = $("stopBtn");
 const testSoundBtn = $("testSoundBtn");
+const swapBtn = $("swapBtn");
+const sens = $("sens");
 
 const drawing = new DrawingUtils(ctx);
 const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 
-// ---------- State ----------
-let vision = null;
-let landmarker = null;
-let usingGPU = true;
-let switching = false;
-let stream = null;
-let running = false;
-let loopId = 0;
-let lastVideoTime = -1;
-let aspect = 4 / 3;
+// ---------- Saved settings ----------
+let swap = false;
+let strumSpeed = 3;
+try {
+  swap = localStorage.getItem("swapHands") === "1";
+  const s = localStorage.getItem("sens");
+  if (s) sens.value = s;
+} catch {}
+strumSpeed = 9 - Number(sens.value);
 
-let audioContext = null;
-let masterGain = null;
+function showSwap() { swapBtn.textContent = "SWAP HANDS: " + (swap ? "ON" : "OFF"); }
+showSwap();
+
+swapBtn.addEventListener("click", () => {
+  swap = !swap;
+  try { localStorage.setItem("swapHands", swap ? "1" : "0"); } catch {}
+  showSwap();
+  resetTracking();
+});
+sens.addEventListener("input", () => {
+  strumSpeed = 9 - Number(sens.value);
+  try { localStorage.setItem("sens", sens.value); } catch {}
+});
+
+// ---------- State ----------
+let vision = null, landmarker = null;
+let usingGPU = true, switching = false;
+let stream = null, running = false, loopId = 0, lastVideoTime = -1, aspect = 4 / 3;
+
+let audioContext = null, masterGain = null;
 const pluckCache = new Map();
 
 let smooth = {};
-let prevY = null, prevT = 0, vel = 0, armed = true, lastStrum = 0;
+let prevO = null, prevT = 0, vel = 0, armed = true, lastStrum = 0, lastDir = "";
 let currentChord = "Em", candidate = "Em", candidateFrames = 0;
 
 const chords = {
@@ -91,7 +110,8 @@ async function setupAudio() {
   if (!audioContext) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error("Web Audio unavailable");
-    audioContext = new AC();
+    try { audioContext = new AC({ latencyHint: "interactive" }); }
+    catch { audioContext = new AC(); }
 
     const compressor = audioContext.createDynamicsCompressor();
     masterGain = audioContext.createGain();
@@ -101,8 +121,7 @@ async function setupAudio() {
   }
   if (audioContext.state !== "running") await audioContext.resume();
   if (audioContext.state !== "running") throw new Error("Audio could not start");
-
-  Object.values(chords).flat().forEach(getPluck); // pre-build all strings
+  Object.values(chords).flat().forEach(getPluck);
 }
 
 function pluck(freq, when, vol) {
@@ -117,6 +136,7 @@ function pluck(freq, when, vol) {
   src.start(when);
 }
 
+// Faster gesture = louder and faster rake across the strings
 function playStrum(direction, speed) {
   if (!audioContext || audioContext.state !== "running") {
     setText(soundStatus, "Sound: Audio not ready");
@@ -125,9 +145,11 @@ function playStrum(direction, speed) {
   const notes = direction === "DOWN"
     ? chords[currentChord]
     : [...chords[currentChord]].reverse();
-  const vol = Math.min(0.28, 0.14 + speed * 0.06);
-  const now = audioContext.currentTime + 0.005;
-  notes.forEach((f, i) => pluck(f, now + i * 0.022, vol));
+  const s = Math.min(speed, 14);
+  const vol = Math.min(0.28, 0.12 + s * 0.012);
+  const gap = Math.max(0.006, Math.min(0.04, 0.05 - s * 0.004));
+  const now = audioContext.currentTime + 0.002;
+  notes.forEach((f, i) => pluck(f, now + i * gap, vol));
   setText(soundStatus, "Sound: " + currentChord + " " + direction);
 }
 
@@ -145,18 +167,25 @@ async function testSound() {
 
 // ---------- Gestures ----------
 const FINGERS = [[8, 6], [12, 10], [16, 14], [20, 18]];
+const OPEN_PAIRS = [[8, 5], [12, 9], [16, 13], [20, 17]];
 
 function dist(a, b) {
   return Math.hypot((a.x - b.x) * aspect, a.y - b.y);
 }
 
-// Rotation-independent: finger is open if tip is farther from wrist than the middle joint
 function countFingers(p) {
   let c = 0;
   for (const [tip, joint] of FINGERS) {
     if (dist(p[tip], p[0]) > dist(p[joint], p[0]) * 1.15) c++;
   }
   return c;
+}
+
+// ~0.9 closed fist ... ~1.9 fully open hand
+function handOpenness(p) {
+  let s = 0;
+  for (const [tip, mcp] of OPEN_PAIRS) s += dist(p[tip], p[0]) / dist(p[mcp], p[0]);
+  return s / 4;
 }
 
 function updateChord(chord) {
@@ -173,38 +202,43 @@ function updateChord(chord) {
   }
 }
 
-function detectStrum(p, now) {
-  const y = (p[0].y + p[5].y + p[9].y + p[13].y + p[17].y) / 5; // palm center
-  if (prevY !== null) {
+// Strum = hand closing / opening quickly. Fires at the START of the motion (low latency).
+function detectStrum(raw, now) {
+  const o = handOpenness(raw);
+  const pct = Math.max(0, Math.min(100, Math.round(((o - 0.9) / 1.0) * 100)));
+  setText(opennessText, "Right hand open: " + pct + "%");
+
+  if (prevO !== null) {
     const dt = (now - prevT) / 1000;
-    if (dt > 0 && dt < 0.2) {
-      vel = vel * 0.5 + ((y - prevY) / dt) * 0.5;
+    if (dt > 0 && dt < 0.25) {
+      vel = vel * 0.35 + ((o - prevO) / dt) * 0.65;
       const speed = Math.abs(vel);
 
-      if (!armed && speed < STRUM_SPEED * 0.4) armed = true;
+      if (speed < strumSpeed * 0.4) armed = true;
 
-      if (armed && speed > STRUM_SPEED && now - lastStrum > STRUM_COOLDOWN) {
-        const direction = vel > 0 ? "DOWN" : "UP";
-        setText(strumText, "Strumming: " + direction);
-        playStrum(direction, speed);
+      const closing = vel < 0;
+      const dir = closing === CLOSE_IS_DOWN ? "DOWN" : "UP";
+
+      if (speed > strumSpeed && now - lastStrum > STRUM_COOLDOWN && (armed || dir !== lastDir)) {
+        setText(strumText, "Strumming: " + dir);
+        playStrum(dir, speed);
         armed = false;
         lastStrum = now;
+        lastDir = dir;
       }
     }
   }
-  prevY = y;
+  prevO = o;
   prevT = now;
 }
 
-// ---------- Smoothing (adaptive: smooth when still, fast when moving) ----------
+// ---------- Drawing smoothing only (gestures use raw data = no lag) ----------
 function smoothHand(name, pts) {
   const old = smooth[name];
-  if (!old) {
-    return (smooth[name] = pts.map(p => ({ x: p.x, y: p.y, z: p.z })));
-  }
+  if (!old) return (smooth[name] = pts.map(p => ({ x: p.x, y: p.y, z: p.z })));
   for (let i = 0; i < pts.length; i++) {
     const o = old[i], p = pts[i];
-    const a = Math.min(1, 0.4 + Math.hypot(p.x - o.x, p.y - o.y) * 10);
+    const a = Math.min(1, 0.5 + Math.hypot(p.x - o.x, p.y - o.y) * 10);
     o.x += (p.x - o.x) * a;
     o.y += (p.y - o.y) * a;
     o.z += (p.z - o.z) * a;
@@ -213,22 +247,16 @@ function smoothHand(name, pts) {
 }
 
 function drawHand(p) {
-  drawing.drawConnectors(p, HandLandmarker.HAND_CONNECTIONS, {
-    color: "#55e6c1",
-    lineWidth: 3
-  });
-  drawing.drawLandmarks(p, {
-    color: "#ffffff",
-    fillColor: "#ffbd59",
-    radius: 4
-  });
+  drawing.drawConnectors(p, HandLandmarker.HAND_CONNECTIONS, { color: "#55e6c1", lineWidth: 3 });
+  drawing.drawLandmarks(p, { color: "#ffffff", fillColor: "#ffbd59", radius: 4 });
 }
 
 function resetTracking() {
   smooth = {};
-  prevY = null;
+  prevO = null;
   vel = 0;
   armed = true;
+  lastDir = "";
   candidateFrames = 0;
 }
 
@@ -239,40 +267,37 @@ function handleResults(res, now) {
   let left = null, right = null;
 
   if (hands.length >= 2) {
-    // Two hands: use screen position (mirrored view). Your right hand = right side of screen.
     const [a, b] = hands[0][0].x < hands[1][0].x
       ? [hands[0], hands[1]]
       : [hands[1], hands[0]];
-    right = a;
-    left = b;
+    left = swap ? b : a;
+    right = swap ? a : b;
   } else if (hands.length === 1) {
-    let label = res.handedness[0]?.[0]?.categoryName;
-    if (SWAP_HANDS) label = label === "Left" ? "Right" : "Left";
-    if (label === "Left") left = hands[0];
-    else right = hands[0];
+    const label = res.handedness[0]?.[0]?.categoryName;
+    const isLeft = (label === "Left") !== swap;
+    if (isLeft) left = hands[0]; else right = hands[0];
   }
 
   if (left) {
-    const p = smoothHand("left", left);
-    drawHand(p);
+    drawHand(smoothHand("left", left));
     setText(leftHandText, "Left Hand: Detected");
-    updateChord(chordByCount[countFingers(p)]);
+    updateChord(chordByCount[countFingers(left)]);
   } else {
     delete smooth.left;
     setText(leftHandText, "Left Hand: Not detected");
   }
 
   if (right) {
-    const p = smoothHand("right", right);
-    drawHand(p);
+    drawHand(smoothHand("right", right));
     setText(rightHandText, "Right Hand: Detected");
-    detectStrum(p, now);
+    detectStrum(right, now);
   } else {
     delete smooth.right;
-    prevY = null;
+    prevO = null;
     vel = 0;
     armed = true;
     setText(rightHandText, "Right Hand: Not detected");
+    setText(opennessText, "Right hand open: --");
     setText(strumText, "Strumming: Waiting");
   }
 }
@@ -357,12 +382,8 @@ async function startGuitar() {
     setText(status, "Starting...");
     if (!window.isSecureContext) throw new Error("HTTPS required");
 
-    // Must happen inside the button tap
-    try {
-      await setupAudio();
-    } catch (e) {
-      setText(soundStatus, "Audio Error: " + e.message);
-    }
+    try { await setupAudio(); }
+    catch (e) { setText(soundStatus, "Audio Error: " + e.message); }
 
     if (!landmarker) {
       setText(status, "Loading AI...");
@@ -374,9 +395,9 @@ async function startGuitar() {
       audio: false,
       video: {
         facingMode: "user",
-        width: { ideal: 640 },
-        height: { ideal: 480 },
-        frameRate: { ideal: 30 }
+        width: { ideal: 480 },
+        height: { ideal: 360 },
+        frameRate: { ideal: 60 }
       }
     });
 
@@ -414,6 +435,7 @@ function stopGuitar() {
   setText(status, "Stopped");
   setText(leftHandText, "Left Hand: Not detected");
   setText(rightHandText, "Right Hand: Not detected");
+  setText(opennessText, "Right hand open: --");
   setText(strumText, "Strumming: Waiting");
   setText(soundStatus, "Sound: Ready");
 }
@@ -423,4 +445,4 @@ stopBtn.addEventListener("click", stopGuitar);
 testSoundBtn.addEventListener("click", testSound);
 
 setText(status, "Ready - press START");
-  
+    
