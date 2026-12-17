@@ -9,55 +9,99 @@
   <script type="module" src="script.js"></script>
 </head>
 <body>
-  <header>
-    <h1>VIRTUAL GUITAR</h1>
-    <p>AI Gesture Controlled Guitar</p>
-  </header>
 
-  <main>
-    <section class="camera-box">
-      <video id="camera" autoplay playsinline muted></video>
-      <canvas id="canvas"></canvas>
-      <div id="placeholder">CAMERA OFF</div>
-    </section>
+<header>
+  <h1>VIRTUAL GUITAR</h1>
+  <p>AI Gesture Controlled Guitar</p>
+</header>
 
-    <section class="status-box">
-      <p id="status">System: Waiting</p>
-      <p id="leftHand">Left Hand: Not detected</p>
-      <p id="rightHand">Right Hand: Not detected</p>
-      <p id="chordDisplay">Chord: Em</p>
-      <p id="strumGesture">Strumming: Waiting</p>
-      <p id="soundStatus">Sound: Ready</p>
-    </section>
+<main>
 
-    <section class="controls">
-      <button id="startBtn">START GUITAR</button>
-      <button id="stopBtn">STOP</button>
-    </section>
+  <section class="camera-box">
+    <video id="camera" autoplay playsinline muted></video>
+    <canvas id="canvas"></canvas>
+    <div id="placeholder">CAMERA OFF</div>
+  </section>
 
-    <section class="chord-section">
-      <h2>HAND SIGN GUIDE</h2>
-      <div class="chord-grid">
-        <div class="chord-card"><b>✊</b><span>Fist</span><strong>Em</strong></div>
-        <div class="chord-card"><b>☝️</b><span>1 Finger</span><strong>Am</strong></div>
-        <div class="chord-card"><b>✌️</b><span>2 Fingers</span><strong>C</strong></div>
-        <div class="chord-card"><b>🤟</b><span>3 Fingers</span><strong>G</strong></div>
-        <div class="chord-card"><b>🖐️</b><span>4 Fingers</span><strong>D</strong></div>
+  <section class="status-box">
+    <p id="status">System: Waiting</p>
+    <p id="leftHand">Left Hand: Not detected</p>
+    <p id="rightHand">Right Hand: Not detected</p>
+    <p id="chordDisplay">Chord: Em</p>
+    <p id="strumGesture">Strumming: Waiting</p>
+    <p id="soundStatus">Sound: Ready</p>
+  </section>
+
+  <section class="controls">
+    <button id="startBtn">START GUITAR</button>
+    <button id="stopBtn">STOP</button>
+  </section>
+
+  <button id="testSoundBtn" class="test-button">
+    TEST SOUND
+  </button>
+
+  <section class="chord-section">
+    <h2>HAND SIGN GUIDE</h2>
+
+    <div class="chord-grid">
+      <div class="chord-card">
+        <b>✊</b>
+        <span>Fist</span>
+        <strong>Em</strong>
       </div>
-      <p class="hint">Left hand selects chord. Right hand strums up or down.</p>
-    </section>
 
-    <section class="string-section">
-      <h2>VIRTUAL STRINGS</h2>
-      <div class="strings">
-        <span> E </span><span> A </span><span> D </span>
-        <span> G </span><span> B </span><span> e </span>
+      <div class="chord-card">
+        <b>☝️</b>
+        <span>1 Finger</span>
+        <strong>Am</strong>
       </div>
-      <p>Strum with your right hand to play.</p>
-    </section>
-  </main>
 
-  <footer>VIRTUAL GUITAR · GESTURE EDITION</footer>
+      <div class="chord-card">
+        <b>✌️</b>
+        <span>2 Fingers</span>
+        <strong>C</strong>
+      </div>
+
+      <div class="chord-card">
+        <b>🤟</b>
+        <span>3 Fingers</span>
+        <strong>G</strong>
+      </div>
+
+      <div class="chord-card">
+        <b>🖐️</b>
+        <span>4 Fingers</span>
+        <strong>D</strong>
+      </div>
+    </div>
+
+    <p class="hint">
+      Left hand selects chord. Right hand strums.
+    </p>
+  </section>
+
+  <section class="string-section">
+    <h2>VIRTUAL STRINGS</h2>
+
+    <div class="strings">
+      <span>E</span>
+      <span>A</span>
+      <span>D</span>
+      <span>G</span>
+      <span>B</span>
+      <span>e</span>
+    </div>
+
+    <p>Move your right hand up or down to play.</p>
+  </section>
+
+</main>
+
+<footer>
+  VIRTUAL GUITAR · AI GESTURE EDITION
+</footer>
+
 </body>
-    </html>
-    
+      </html>
+  
