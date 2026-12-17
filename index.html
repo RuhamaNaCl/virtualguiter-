@@ -1,19 +1,25 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Virtual Guitar</title>
+
   <link rel="stylesheet" href="style.css">
   <script type="module" src="script.js"></script>
 </head>
+
 <body>
 
 <header>
   <h1>VIRTUAL GUITAR</h1>
+  <p>PLAY GUITAR WITH YOUR HANDS</p>
 </header>
 
 <main>
+
   <section class="camera-box" id="cameraBox">
     <video id="camera" autoplay playsinline muted></video>
     <canvas id="canvas"></canvas>
@@ -24,7 +30,9 @@
     <p id="status">System: Waiting</p>
     <p id="leftHand">Left Hand: Not detected</p>
     <p id="rightHand">Right Hand: Not detected</p>
+
     <p id="chordDisplay">Chord: Em</p>
+
     <p id="strumGesture">Strumming: Waiting</p>
     <p id="openness">Right hand open: --</p>
     <p id="soundStatus">Sound: Ready</p>
@@ -33,28 +41,79 @@
   <section class="controls">
     <button id="startBtn">START</button>
     <button id="stopBtn">STOP</button>
-    <button id="testSoundBtn" class="test-button">TEST SOUND</button>
+    <button id="testSoundBtn" class="test-button">
+      TEST SOUND
+    </button>
   </section>
 
   <section class="settings">
-    <button id="swapBtn" class="swap-button">SWAP HANDS: OFF</button>
-    <label>Strum sensitivity
-      <input type="range" id="sens" min="1" max="8" step="0.5" value="6">
+
+    <button id="swapBtn" class="swap-button">
+      SWAP HANDS: OFF
+    </button>
+
+    <label>
+      Strum Sensitivity
+      <input
+        type="range"
+        id="sens"
+        min="1"
+        max="8"
+        step="0.5"
+        value="6"
+      >
     </label>
+
   </section>
 
   <section class="chord-section">
+
     <h2>HAND SIGN GUIDE</h2>
+
     <div class="chord-grid">
-      <div class="chord-card"><b>0</b><span>Fist</span><strong>Em</strong></div>
-      <div class="chord-card"><b>1</b><span>finger</span><strong>Am</strong></div>
-      <div class="chord-card"><b>2</b><span>fingers</span><strong>C</strong></div>
-      <div class="chord-card"><b>3</b><span>fingers</span><strong>G</strong></div>
-      <div class="chord-card"><b>4</b><span>fingers</span><strong>D</strong></div>
+
+      <div class="chord-card">
+        <b>0</b>
+        <span>Fist</span>
+        <strong>Em</strong>
+      </div>
+
+      <div class="chord-card">
+        <b>1</b>
+        <span>Finger</span>
+        <strong>Am</strong>
+      </div>
+
+      <div class="chord-card">
+        <b>2</b>
+        <span>Fingers</span>
+        <strong>C</strong>
+      </div>
+
+      <div class="chord-card">
+        <b>3</b>
+        <span>Fingers</span>
+        <strong>G</strong>
+      </div>
+
+      <div class="chord-card">
+        <b>4</b>
+        <span>Fingers</span>
+        <strong>D</strong>
+      </div>
+
     </div>
-    <p class="hint">Left hand = chord (show fingers). Right hand = close fist = DOWN, open hand = UP. Faster = louder.</p>
+
+    <p class="hint">
+      Left Hand = Chord Selection.
+      Right Hand = Open / Close for Strumming.
+      Faster movement can produce louder sound.
+    </p>
+
   </section>
+
 </main>
 
 </body>
-</html>
+          </html>
+          
