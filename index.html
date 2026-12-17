@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <title>Virtual Guitar</title>
+
+  <link rel="stylesheet" href="style.css">
+
+  <script type="module" src="script.js"></script>
+</head>
+
+<body>
+
+  <header>
+    <h1>VIRTUAL GUITAR</h1>
+    <p>AI Gesture Controlled Guitar</p>
+  </header>
+
+  <main>
+
+    <div class="camera-box">
+
+      <video id="camera"
+             autoplay
+             playsinline
+             muted></video>
+
+      <canvas id="canvas"></canvas>
+
+      <div id="placeholder">
+        CAMERA OFF
+      </div>
+
+    </div>
+
+    <div class="status-box">
+      <p id="status">System: Waiting</p>
+      <p id="leftHand">Left Hand: Not detected</p>
+      <p id="rightHand">Right Hand: Not detected</p>
+    </div>
+
+    <button id="startBtn">
+      START CAMERA
+    </button>
+
+    <button id="stopBtn">
+      STOP CAMERA
+    </button>
+
+  </main>
+
+  <footer>
+    <p>VIRTUAL GUITAR PROJECT · PHASE 1</p>
+  </footer>
+
+</body>
+      </html>
+                                         
