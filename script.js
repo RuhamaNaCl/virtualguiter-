@@ -13,29 +13,18 @@ const status = document.getElementById("status");
 const leftHand = document.getElementById("leftHand");
 const rightHand = document.getElementById("rightHand");
 const placeholder = document.getElementById("placeholder");
-const strumGesture = document.getElementById("strumGesture");
+
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 
 let handLandmarker = null;
-
-let previousLandmarks = [];
-let previousRightWristY = null;
-let lastStrumTime = 0;
-
-let lastDetectionTime = 0;
-
-const SMOOTHING = 0.35;
-const STRUM_THRESHOLD = 0.018;
-const STRUM_COOLDOWN = 300;
-
 let cameraStream = null;
 let animationId = null;
 let lastVideoTime = -1;
 
 async function loadAI() {
 
-  status.textContent = "System: Loading AI...";
+  status.textContent = "Loading AI...";
 
   const vision = await FilesetResolver.forVisionTasks(
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
@@ -49,17 +38,10 @@ async function loadAI() {
           "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
         delegate: "CPU"
       },
-
       runningMode: "VIDEO",
-      numHands: 2,
-
-      minHandDetectionConfidence: 0.5,
-      minHandPresenceConfidence: 0.5,
-      minTrackingConfidence: 0.5
+      numHands: 2
     }
   );
-
-  status.textContent = "System: AI Ready";
 }
 
 function drawHands(results) {
@@ -73,60 +55,10 @@ function drawHands(results) {
 
   if (!results.landmarks) return;
 
-  
-results.landmarks.forEach((rawLandmarks, index) => {
+  results.landmarks.forEach((landmarks, index) => {
 
-  if (!previousLandmarks[index]) {
-    previousLandmarks[index] = rawLandmarks.map(p => ({...p}));
-  }
-
-  const landmarks = rawLandmarks.map((point, i) => {
-
-    const old = previousLandmarks[index][i];
-
-    const smooth = {
-      x: old.x + (point.x - old.x) * SMOOTHING,
-      y: old.y + (point.y - old.y) * SMOOTHING,
-      z: old.z + (point.z - old.z) * SMOOTHING
-    };
-
-    previousLandmarks[index][i] = smooth;
-
-    return smooth;
-  });
-  
-    const handInfo = results.handedness[index]?.[0];
-    const handName = handInfo?.categoryName || "Unknown";
-  
-if (handName === "Right") {
-
-  const wristY = landmarks[0].y;
-  const now = performance.now();
-
-  if (previousRightWristY !== null) {
-
-    const movement = wristY - previousRightWristY;
-
-    if (now - lastStrumTime > STRUM_COOLDOWN) {
-
-      if (movement > STRUM_THRESHOLD) {
-
-        strumGesture.textContent = "DOWN ↓";
-        lastStrumTime = now;
-
-      } else if (movement < -STRUM_THRESHOLD) {
-
-        strumGesture.textContent = "UP ↑";
-        lastStrumTime = now;
-
-      }
-
-    }
-  }
-
-  previousRightWristY = wristY;
-                 }
-  
+    const handName =
+      results.handedness[index]?.[0]?.categoryName;
 
     drawing.drawConnectors(
       landmarks,
@@ -142,7 +74,6 @@ if (handName === "Right") {
       {
         color: "#ffffff",
         fillColor: "#ffbd59",
-        lineWidth: 1,
         radius: 4
       }
     );
@@ -169,8 +100,13 @@ function trackingLoop() {
 
     lastVideoTime = video.currentTime;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    if (
+      canvas.width !== video.videoWidth ||
+      canvas.height !== video.videoHeight
+    ) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+    }
 
     const results = handLandmarker.detectForVideo(
       video,
@@ -189,17 +125,28 @@ async function startCamera() {
 
     startBtn.disabled = true;
 
+    status.textContent = "Starting...";
+
+    if (!window.isSecureContext) {
+      throw new Error("HTTPS required");
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("Camera API unavailable");
+    }
+
     if (!handLandmarker) {
       await loadAI();
     }
 
     cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
       video: {
         facingMode: "user",
         width: { ideal: 480 },
-height: { ideal: 360 },
-frameRate: { ideal: 24, max: 24 }
-      audio: false
+        height: { ideal: 360 },
+        frameRate: { ideal: 24, max: 24 }
+      }
     });
 
     video.srcObject = cameraStream;
@@ -208,7 +155,7 @@ frameRate: { ideal: 24, max: 24 }
 
     placeholder.style.display = "none";
 
-    status.textContent = "System: Tracking Active";
+    status.textContent = "Tracking Active";
 
     lastVideoTime = -1;
 
@@ -216,9 +163,14 @@ frameRate: { ideal: 24, max: 24 }
 
   } catch (error) {
 
+    console.error(error);
+
     status.textContent = "Error: " + error.message;
 
-    console.error(error);
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      cameraStream = null;
+    }
 
   } finally {
 
@@ -235,7 +187,7 @@ function stopCamera() {
   }
 
   if (cameraStream) {
-    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream.getTracks().forEach(t => t.stop());
     cameraStream = null;
   }
 
@@ -245,7 +197,7 @@ function stopCamera() {
 
   placeholder.style.display = "grid";
 
-  status.textContent = "System: Camera Stopped";
+  status.textContent = "Camera Stopped";
 
   leftHand.textContent = "Left Hand: Not detected";
   rightHand.textContent = "Right Hand: Not detected";
@@ -253,4 +205,4 @@ function stopCamera() {
 
 startBtn.addEventListener("click", startCamera);
 stopBtn.addEventListener("click", stopCamera);
-                            
+    
