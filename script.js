@@ -18,6 +18,17 @@ const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 
 let handLandmarker = null;
+
+let previousLandmarks = [];
+let previousRightWristY = null;
+let lastStrumTime = 0;
+
+let lastDetectionTime = 0;
+
+const SMOOTHING = 0.35;
+const STRUM_THRESHOLD = 0.018;
+const STRUM_COOLDOWN = 300;
+
 let cameraStream = null;
 let animationId = null;
 let lastVideoTime = -1;
