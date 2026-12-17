@@ -153,4 +153,32 @@ h2 {
   margin: 12px 0 0;
   color: #9ba5b5;
   font-size: 12px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #151b27;
+  text-align: left;
+  font-size: 13px;
+}
+
+.swap-button {
+  background: #343d4c;
+  color: #fff;
+}
+
+.settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #aab5c5;
+}
+
+.settings input {
+  width: 100%;
   }
