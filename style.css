@@ -1,11 +1,10 @@
-
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  padding: 18px;
+  padding: 16px;
   background: #080b12;
   color: #f5f5f5;
   font-family: Arial, sans-serif;
@@ -13,13 +12,9 @@ body {
 }
 
 header h1 {
+  margin: 4px 0 0;
   letter-spacing: 4px;
   color: #55e6c1;
-}
-
-header p {
-  color: #9ba5b5;
-  font-size: 13px;
 }
 
 main {
@@ -35,15 +30,15 @@ main {
   background: #151b27;
   border: 2px solid #55e6c1;
   border-radius: 15px;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 #camera,
 #canvas {
   position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  inset: 0;
   object-fit: cover;
   transform: scaleX(-1);
 }
@@ -65,13 +60,13 @@ main {
 .status-box {
   background: #151b27;
   border-radius: 12px;
-  padding: 12px;
-  margin-top: 15px;
+  padding: 10px 14px;
+  margin-top: 14px;
   text-align: left;
 }
 
 .status-box p {
-  margin: 9px 0;
+  margin: 8px 0;
   font-size: 14px;
 }
 
@@ -83,12 +78,13 @@ main {
 
 .controls {
   display: flex;
-  gap: 10px;
-  margin: 15px 0 8px;
+  gap: 8px;
+  margin: 14px 0;
 }
 
 button {
-  padding: 14px 8px;
+  flex: 1;
+  padding: 14px 6px;
   border: 0;
   border-radius: 9px;
   background: #55e6c1;
@@ -98,34 +94,27 @@ button {
   cursor: pointer;
 }
 
-.controls button {
-  flex: 1;
-}
-
 #stopBtn {
   background: #343d4c;
-  color: white;
+  color: #fff;
 }
 
 .test-button {
-  width: 100%;
   background: #ffbd59;
-  margin-bottom: 15px;
 }
 
 button:disabled {
   opacity: 0.5;
 }
 
-.chord-section,
-.string-section {
-  margin-top: 20px;
-  padding: 16px;
+.chord-section {
+  padding: 14px;
   border-radius: 12px;
   background: #151b27;
 }
 
 h2 {
+  margin: 0 0 12px;
   font-size: 15px;
   letter-spacing: 2px;
   color: #55e6c1;
@@ -133,59 +122,35 @@ h2 {
 
 .chord-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
 }
 
 .chord-card {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 12px 5px;
+  gap: 5px;
+  padding: 10px 2px;
   background: #222c3b;
   border-radius: 9px;
 }
 
 .chord-card b {
-  font-size: 25px;
+  font-size: 22px;
 }
 
 .chord-card span {
   color: #aab5c5;
-  font-size: 12px;
+  font-size: 10px;
 }
 
 .chord-card strong {
   color: #55e6c1;
-  font-size: 19px;
+  font-size: 18px;
 }
 
-.hint,
-.string-section p {
+.hint {
+  margin: 12px 0 0;
   color: #9ba5b5;
   font-size: 12px;
-}
-
-.strings {
-  display: flex;
-  justify-content: space-around;
-  gap: 8px;
-  padding: 15px 0;
-}
-
-.strings span {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 75px;
-  border-left: 2px solid #d5bd8b;
-  color: #55e6c1;
-  font-weight: bold;
-}
-
-footer {
-  margin: 25px 0 10px;
-  color: #687487;
-  font-size: 11px;
-  letter-spacing: 2px;
-}
+  }
