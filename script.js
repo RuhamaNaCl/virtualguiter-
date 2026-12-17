@@ -19,6 +19,7 @@ const placeholder = document.getElementById("placeholder");
 
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
+const testSoundBtn = document.getElementById("testSoundBtn");
 
 let landmarker = null;
 let stream = null;
@@ -39,34 +40,41 @@ let currentChord = "Em";
 let lastChordChange = 0;
 
 const chords = {
-  Em: [82.41, 123.47, 164.81, 196.00, 246.94, 329.63],
-  Am: [110.00, 164.81, 220.00, 261.63, 329.63, 440.00],
-  C:  [130.81, 164.81, 196.00, 261.63, 329.63, 523.25],
-  G:  [98.00, 146.83, 196.00, 246.94, 293.66, 392.00],
-  D:  [146.83, 220.00, 293.66, 369.99, 440.00, 587.33]
+  Em: [82.41, 123.47, 164.81, 196, 246.94, 329.63],
+  Am: [110, 164.81, 220, 261.63, 329.63, 440],
+  C: [130.81, 164.81, 196, 261.63, 329.63, 523.25],
+  G: [98, 146.83, 196, 246.94, 293.66, 392],
+  D: [146.83, 220, 293.66, 369.99, 440, 587.33]
 };
 
-// Create audio after the user presses START
-function setupAudio() {
+// AUDIO SETUP
+async function setupAudio() {
   if (!audioContext) {
-    const AudioContextClass =
+    const AudioClass =
       window.AudioContext || window.webkitAudioContext;
 
-    if (!AudioContextClass) {
-      throw new Error("Web Audio is not supported");
+    if (!AudioClass) {
+      throw new Error("Web Audio unavailable");
     }
 
-    audioContext = new AudioContextClass();
+    audioContext = new AudioClass();
+
     masterGain = audioContext.createGain();
     masterGain.gain.value = 0.7;
     masterGain.connect(audioContext.destination);
   }
 
-  return audioContext.resume();
+  if (audioContext.state !== "running") {
+    await audioContext.resume();
+  }
+
+  if (audioContext.state !== "running") {
+    throw new Error("Audio could not start");
+  }
 }
 
-// Play one plucked string
-function pluckString(frequency, startAt) {
+// GUITAR STRING SOUND
+function pluckString(frequency, startAt, volume = 0.22) {
   const osc = audioContext.createOscillator();
   const gain = audioContext.createGain();
   const filter = audioContext.createBiquadFilter();
@@ -78,8 +86,14 @@ function pluckString(frequency, startAt) {
   filter.frequency.setValueAtTime(2400, startAt);
 
   gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(0.22, startAt + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 1.5);
+  gain.gain.exponentialRampToValueAtTime(
+    volume,
+    startAt + 0.012
+  );
+  gain.gain.exponentialRampToValueAtTime(
+    0.0001,
+    startAt + 1.5
+  );
 
   osc.connect(filter);
   filter.connect(gain);
@@ -89,37 +103,58 @@ function pluckString(frequency, startAt) {
   osc.stop(startAt + 1.55);
 }
 
-// Strum all six strings
 function playStrum(direction) {
-  if (!audioContext || audioContext.state !== "running") return;
+  if (!audioContext || audioContext.state !== "running") {
+    soundStatus.textContent = "Sound: Audio not ready";
+    return;
+  }
 
-  const notes = chords[currentChord];
+  const notes = direction === "DOWN"
+    ? chords[currentChord]
+    : [...chords[currentChord]].reverse();
+
   const now = audioContext.currentTime;
 
-  const orderedNotes = direction === "DOWN"
-    ? notes
-    : [...notes].reverse();
-
-  orderedNotes.forEach((frequency, index) => {
-    pluckString(frequency, now + index * 0.025);
+  notes.forEach((frequency, index) => {
+    pluckString(frequency, now + index * 0.035);
   });
 
   soundStatus.textContent =
-    "Sound: Playing " + currentChord + " " + direction;
+    "Sound: " + currentChord + " " + direction;
 }
 
-// Detect extended fingers using fingertip and middle-joint positions
+// TEST SOUND
+async function testSound() {
+  try {
+    await setupAudio();
+
+    const now = audioContext.currentTime;
+
+    // Six strings, one after another
+    chords.Em.forEach((frequency, index) => {
+      pluckString(frequency, now + index * 0.08);
+    });
+
+    soundStatus.textContent = "Sound: Test Playing";
+  } catch (error) {
+    soundStatus.textContent =
+      "Audio Error: " + error.message;
+    console.error(error);
+  }
+}
+
+// FINGER COUNT
 function countExtendedFingers(points) {
-  const fingerPairs = [
-    [8, 6],   // Index
-    [12, 10], // Middle
-    [16, 14], // Ring
-    [20, 18]  // Pinky
+  const pairs = [
+    [8, 6],
+    [12, 10],
+    [16, 14],
+    [20, 18]
   ];
 
   let count = 0;
 
-  for (const [tip, joint] of fingerPairs) {
+  for (const [tip, joint] of pairs) {
     if (points[tip].y < points[joint].y - 0.015) {
       count++;
     }
@@ -128,29 +163,28 @@ function countExtendedFingers(points) {
   return count;
 }
 
-// Gesture to chord mapping
-function getChordFromFingers(count) {
-  const map = {
+function getChord(count) {
+  return {
     0: "Em",
     1: "Am",
     2: "C",
     3: "G",
     4: "D"
-  };
-
-  return map[count] || "Em";
+  }[count] || "Em";
 }
 
-// Smooth landmark positions
-function smoothLandmarks(points, handName) {
-  const old = smoothHands[handName];
+// LANDMARK SMOOTHING
+function smoothLandmarks(points, name) {
+  const old = smoothHands[name];
 
   if (!old) {
-    smoothHands[handName] = points.map(p => ({
-      x: p.x, y: p.y, z: p.z
+    smoothHands[name] = points.map(p => ({
+      x: p.x,
+      y: p.y,
+      z: p.z
     }));
 
-    return smoothHands[handName];
+    return smoothHands[name];
   }
 
   const next = points.map((p, i) => ({
@@ -159,10 +193,11 @@ function smoothLandmarks(points, handName) {
     z: old[i].z + (p.z - old[i].z) * SMOOTHING
   }));
 
-  smoothHands[handName] = next;
+  smoothHands[name] = next;
   return next;
 }
 
+// DRAW + GESTURE DETECTION
 function drawHands(results) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -181,17 +216,20 @@ function drawHands(results) {
   let foundRight = false;
 
   results.landmarks.forEach((rawPoints, index) => {
-    const handName =
+    const name =
       results.handedness[index]?.[0]?.categoryName;
 
-    if (handName !== "Left" && handName !== "Right") return;
+    if (name !== "Left" && name !== "Right") return;
 
-    const points = smoothLandmarks(rawPoints, handName);
+    const points = smoothLandmarks(rawPoints, name);
 
     drawing.drawConnectors(
       points,
       HandLandmarker.HAND_CONNECTIONS,
-      { color: "#55e6c1", lineWidth: 3 }
+      {
+        color: "#55e6c1",
+        lineWidth: 3
+      }
     );
 
     drawing.drawLandmarks(points, {
@@ -200,11 +238,12 @@ function drawHands(results) {
       radius: 4
     });
 
-    if (handName === "Left") {
+    if (name === "Left") {
       leftHandText.textContent = "Left Hand: Detected";
 
-      const fingerCount = countExtendedFingers(points);
-      const detectedChord = getChordFromFingers(fingerCount);
+      const detectedChord = getChord(
+        countExtendedFingers(points)
+      );
 
       const now = performance.now();
 
@@ -214,11 +253,12 @@ function drawHands(results) {
       ) {
         currentChord = detectedChord;
         lastChordChange = now;
-        chordDisplay.textContent = "Chord: " + currentChord;
+        chordDisplay.textContent =
+          "Chord: " + currentChord;
       }
     }
 
-    if (handName === "Right") {
+    if (name === "Right") {
       foundRight = true;
       rightHandText.textContent = "Right Hand: Detected";
 
@@ -232,11 +272,13 @@ function drawHands(results) {
           Math.abs(movement) > STRUM_THRESHOLD &&
           now - lastStrumTime > STRUM_COOLDOWN
         ) {
-          const direction = movement > 0 ? "DOWN" : "UP";
+          const direction =
+            movement > 0 ? "DOWN" : "UP";
 
-          strumText.textContent = "Strumming: " + direction;
+          strumText.textContent =
+            "Strumming: " + direction;
+
           playStrum(direction);
-
           lastStrumTime = now;
         }
       }
@@ -251,6 +293,7 @@ function drawHands(results) {
   }
 }
 
+// TRACKING LOOP
 function trackingLoop() {
   if (!stream || !landmarker) return;
 
@@ -274,6 +317,7 @@ function trackingLoop() {
   animationId = requestAnimationFrame(trackingLoop);
 }
 
+// LOAD AI
 async function loadAI() {
   status.textContent = "Loading AI...";
 
@@ -281,29 +325,34 @@ async function loadAI() {
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
   );
 
-  landmarker = await HandLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath:
-        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-      delegate: "CPU"
-    },
-    runningMode: "VIDEO",
-    numHands: 2,
-    minHandDetectionConfidence: 0.55,
-    minHandPresenceConfidence: 0.55,
-    minTrackingConfidence: 0.55
-  });
+  landmarker = await HandLandmarker.createFromOptions(
+    vision,
+    {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "CPU"
+      },
+      runningMode: "VIDEO",
+      numHands: 2,
+      minHandDetectionConfidence: 0.55,
+      minHandPresenceConfidence: 0.55,
+      minTrackingConfidence: 0.55
+    }
+  );
 }
 
+// START
 async function startGuitar() {
   try {
     startBtn.disabled = true;
     status.textContent = "Starting...";
 
     if (!window.isSecureContext) {
-      throw new Error("HTTPS is required");
+      throw new Error("HTTPS required");
     }
 
+    // Audio starts from this button click
     await setupAudio();
 
     if (!landmarker) {
@@ -344,11 +393,13 @@ async function startGuitar() {
       stream.getTracks().forEach(track => track.stop());
       stream = null;
     }
+
   } finally {
     startBtn.disabled = false;
   }
 }
 
+// STOP
 function stopGuitar() {
   if (animationId) {
     cancelAnimationFrame(animationId);
@@ -375,5 +426,10 @@ function stopGuitar() {
   previousWristY = null;
 }
 
+// BUTTONS
 startBtn.addEventListener("click", startGuitar);
 stopBtn.addEventListener("click", stopGuitar);
+testSoundBtn.addEventListener("click", testSound);
+
+status.textContent = "JavaScript Loaded";
+  
