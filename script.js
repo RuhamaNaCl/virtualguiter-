@@ -13,7 +13,7 @@ const status = document.getElementById("status");
 const leftHand = document.getElementById("leftHand");
 const rightHand = document.getElementById("rightHand");
 const placeholder = document.getElementById("placeholder");
-
+const strumGesture = document.getElementById("strumGesture");
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 
@@ -73,10 +73,60 @@ function drawHands(results) {
 
   if (!results.landmarks) return;
 
-  results.landmarks.forEach((landmarks, index) => {
+  
+results.landmarks.forEach((rawLandmarks, index) => {
 
+  if (!previousLandmarks[index]) {
+    previousLandmarks[index] = rawLandmarks.map(p => ({...p}));
+  }
+
+  const landmarks = rawLandmarks.map((point, i) => {
+
+    const old = previousLandmarks[index][i];
+
+    const smooth = {
+      x: old.x + (point.x - old.x) * SMOOTHING,
+      y: old.y + (point.y - old.y) * SMOOTHING,
+      z: old.z + (point.z - old.z) * SMOOTHING
+    };
+
+    previousLandmarks[index][i] = smooth;
+
+    return smooth;
+  });
+  
     const handInfo = results.handedness[index]?.[0];
     const handName = handInfo?.categoryName || "Unknown";
+  
+if (handName === "Right") {
+
+  const wristY = landmarks[0].y;
+  const now = performance.now();
+
+  if (previousRightWristY !== null) {
+
+    const movement = wristY - previousRightWristY;
+
+    if (now - lastStrumTime > STRUM_COOLDOWN) {
+
+      if (movement > STRUM_THRESHOLD) {
+
+        strumGesture.textContent = "DOWN ↓";
+        lastStrumTime = now;
+
+      } else if (movement < -STRUM_THRESHOLD) {
+
+        strumGesture.textContent = "UP ↑";
+        lastStrumTime = now;
+
+      }
+
+    }
+  }
+
+  previousRightWristY = wristY;
+                 }
+  
 
     drawing.drawConnectors(
       landmarks,
@@ -146,9 +196,9 @@ async function startCamera() {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: "user",
-        width: { ideal: 640 },
-        height: { ideal: 480 }
-      },
+        width: { ideal: 480 },
+height: { ideal: 360 },
+frameRate: { ideal: 24, max: 24 }
       audio: false
     });
 
